@@ -1,0 +1,36 @@
+name: Build Xash3D-Gemini (WebAssembly)
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+jobs:
+  build-wasm:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '3.1.56'
+      - run: |
+          unzip -q *.zip
+          cd xash3d-fwgs-master
+          python3 gemini_tools/bsp_builder.py --gamedir rodir/gemini --map sector01
+          rm -rf .waf3*
+          python3 ./waf configure --emscripten --enable-soft --disable-gl --disable-mbedtls --disable-werror --gamedir gemini
+          python3 ./waf build -j"$(nproc)"
+          mkdir -p ../wasm_dist
+          cp build/engine/xash.* ../wasm_dist/
+          [ -f ../wasm_dist/xash.html ] && cp ../wasm_dist/xash.html ../wasm_dist/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xash3d-gemini-wasm
+          path: wasm_dist/
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: wasm_dist/
+      - uses: actions/deploy-pages@v4
